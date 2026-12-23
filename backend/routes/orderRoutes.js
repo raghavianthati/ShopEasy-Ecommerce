@@ -1,6 +1,8 @@
+
 const express = require("express");
 const router = express.Router();
 const Order = require("../models/Order");
+const verifyAdmin = require("../middleware/authMiddleware");
 
 // Place Order
 router.post("/add", async (req, res) => {
@@ -22,8 +24,8 @@ router.get("/test", (req, res) => {
   res.send("Order route is working!");
 });
 
-// Get All Orders
-router.get("/", async (req, res) => {
+// Get All Orders - Admin Only
+router.get("/", verifyAdmin, async (req, res) => {
   try {
     const orders = await Order.find();
     res.status(200).json(orders);
@@ -59,8 +61,8 @@ router.put("/cancel/:id", async (req, res) => {
   }
 });
 
-// Update Order Status
-router.put("/status/:id", async (req, res) => {
+// Update Order Status - Admin Only
+router.put("/status/:id", verifyAdmin, async (req, res) => {
   try {
     const { status } = req.body;
 

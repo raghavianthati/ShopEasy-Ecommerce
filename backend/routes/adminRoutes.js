@@ -1,9 +1,11 @@
+
 const express = require("express");
 const router = express.Router();
 const Product = require("../models/Product");
+const verifyAdmin = require("../middleware/authMiddleware");
 
 // Add Product
-router.post("/add-product", async (req, res) => {
+router.post("/add-product", verifyAdmin, async (req, res) => {
   try {
     const product = new Product(req.body);
     const savedProduct = await product.save();
@@ -18,7 +20,7 @@ router.post("/add-product", async (req, res) => {
 });
 
 // Delete Product
-router.delete("/delete-product/:id", async (req, res) => {
+router.delete("/delete-product/:id", verifyAdmin, async (req, res) => {
   try {
     const product = await Product.findByIdAndDelete(req.params.id);
 
