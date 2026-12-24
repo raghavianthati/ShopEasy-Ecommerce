@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 
 function Admin() {
-  
+    const API = import.meta.env.VITE_API_URL;
 
   const [token, setToken] = useState(
     localStorage.getItem("adminToken") || ""
