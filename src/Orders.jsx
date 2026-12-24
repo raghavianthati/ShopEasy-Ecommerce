@@ -2,21 +2,62 @@
 import { useEffect, useState } from "react";
 
 function Orders() {
+  const API = import.meta.env.VITE_API_URL;
+
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/api/orders`)
-      .then((response) => response.json())
-      .then((data) => {
+    const fetchOrders = async () => {
+      try {
+        const response = await fetch(`${API}/api/orders`);
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load orders.");
+        }
+
+        if (!Array.isArray(data)) {
+          throw new Error("Invalid orders response.");
+        }
+
         setOrders(data);
-        setLoading(false);
-      })
-      .catch((error) => {
+      } catch (error) {
         console.error("Error fetching orders:", error);
+        setError(error.message);
+      } finally {
         setLoading(false);
-      });
-  }, []);
+      }
+    };
+
+    fetchOrders();
+  }, [API]);
+
+  const cancelOrder = async (id) => {
+    try {
+      const response = await fetch(
+        `${API}/api/orders/cancel/${id}`,
+        { method: "PUT" }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to cancel order.");
+      }
+
+      alert("Order cancelled successfully!");
+
+      setOrders((previousOrders) =>
+        previousOrders.map((item) =>
+          item._id === id ? data.order : item
+        )
+      );
+    } catch (error) {
+      alert(error.message);
+    }
+  };
 
   if (loading) {
     return <h2>Loading orders...</h2>;
@@ -26,7 +67,9 @@ function Orders() {
     <div className="orders-container" id="orders">
       <h1>My Orders</h1>
 
-      {orders.length === 0 ? (
+      {error ? (
+        <p>{error}</p>
+      ) : orders.length === 0 ? (
         <h3>No orders found.</h3>
       ) : (
         orders.map((order) => (
@@ -36,48 +79,28 @@ function Orders() {
             <p>Customer: {order.customerName}</p>
             <p>Email: {order.email}</p>
             <p>Address: {order.address}</p>
+
             <p>
-  Order Status: <strong>{order.status || "Pending"}</strong>
-</p>
-{(order.status || "Pending") === "Pending" && (
-  <button
-    onClick={async () => {
-      try {
-        const response = await fetch(
-          `http://localhost:5000/api/orders/cancel/${order._id}`,
-          { method: "PUT" }
-        );
+              Order Status: <strong>{order.status || "Pending"}</strong>
+            </p>
 
-        const data = await response.json();
+            {(order.status || "Pending") === "Pending" && (
+              <button onClick={() => cancelOrder(order._id)}>
+                Cancel Order
+              </button>
+            )}
 
-        if (response.ok) {
-          alert("Order cancelled successfully!");
-          setOrders((previousOrders) =>
-            previousOrders.map((item) =>
-              item._id === order._id ? data.order : item
-            )
-          );
-        } else {
-          alert(data.message);
-        }
-      } catch (error) {
-        alert("Unable to cancel order.");
-      }
-    }}
-  >
-    Cancel Order
-  </button>
-)}
             <h4>Products:</h4>
 
-            {order.products.map((product, index) => (
-              <p key={index}>
-                {product.title} - ₹{product.price} × {product.quantity}
-              </p>
-            ))}
+            {(Array.isArray(order.products) ? order.products : []).map(
+              (product, index) => (
+                <p key={index}>
+                  {product.title} - ₹{product.price} × {product.quantity}
+                </p>
+              )
+            )}
 
             <h3>Total: ₹{order.totalAmount}</h3>
-
             <hr />
           </div>
         ))
