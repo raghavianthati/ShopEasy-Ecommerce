@@ -3,17 +3,7 @@ import { useState } from "react";
 import { useCart } from "./context/CartContext";
 
 function Cart() {
-  const {
-    cart,
-    increaseQuantity,
-    decreaseQuantity,
-    removeFromCart,
-    clearCart
-  } = useCart();
-
-  const [customerName, setCustomerName] = useState("");
-  const [email, setEmail] = useState("");
-  const [address, setAddress] = useState("");
+  const { cart, setCart } = useCart();
   const [loading, setLoading] = useState(false);
 
   const totalAmount = cart.reduce(
@@ -21,39 +11,41 @@ function Cart() {
     0
   );
 
-  const handlePlaceOrder = async (e) => {
-    e.preventDefault();
+  const updateQuantity = (id, change) => {
+    setCart((prevCart) =>
+      prevCart
+        .map((item) =>
+          item.id === id
+            ? { ...item, quantity: item.quantity + change }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  };
 
-    // Check empty cart
+  const removeItem = (id) => {
+    setCart((prevCart) => prevCart.filter((item) => item.id !== id));
+  };
+
+  const placeOrder = async () => {
     if (cart.length === 0) {
       alert("Your cart is empty!");
       return;
     }
 
-    // Validate customer name
-    if (customerName.trim().length < 2) {
-      alert("Please enter a valid customer name.");
-      return;
-    }
+    const customerName = prompt("Enter your name:");
+    if (!customerName) return;
 
-    // Validate email
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const email = prompt("Enter your email:");
+    if (!email) return;
 
-    if (!emailPattern.test(email.trim())) {
-      alert("Please enter a valid email address.");
-      return;
-    }
-
-    // Validate address
-    if (address.trim().length < 10) {
-      alert("Please enter a complete delivery address (at least 10 characters).");
-      return;
-    }
+    const address = prompt("Enter your delivery address:");
+    if (!address) return;
 
     const orderData = {
-      customerName: customerName.trim(),
-      email: email.trim(),
-      address: address.trim(),
+      customerName,
+      email,
+      address,
       products: cart.map((item) => ({
         productId: item.id,
         title: item.title,
@@ -67,7 +59,7 @@ function Cart() {
       setLoading(true);
 
       const response = await fetch(
-        "http://localhost:5000/api/orders/add",
+        `${import.meta.env.VITE_API_URL}/api/orders/add`,
         {
           method: "POST",
           headers: {
@@ -85,101 +77,56 @@ function Cart() {
 
       alert("Order placed successfully!");
 
-      clearCart();
-      setCustomerName("");
-      setEmail("");
-      setAddress("");
-
+      setCart([]);
     } catch (error) {
       console.error("Order error:", error);
-      alert("Order failed: " + error.message);
-
+      alert(error.message || "Something went wrong!");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="cart-container" id="cart">
-      <h2>Shopping Cart</h2>
+    <div id="cart" className="cart-container">
+      <h2>My Cart</h2>
 
       {cart.length === 0 ? (
-        <h3>Your cart is empty</h3>
+        <p>Your cart is empty.</p>
       ) : (
         <>
           {cart.map((item) => (
-            <div className="cart-item" key={item.id}>
+            <div key={item.id} className="cart-item">
               <h3>{item.title}</h3>
+
               <p>Price: ₹{item.price}</p>
 
-              <button onClick={() => decreaseQuantity(item.id)}>
-                -
-              </button>
+              <div>
+                <button onClick={() => updateQuantity(item.id, -1)}>
+                  -
+                </button>
 
-              <span> {item.quantity} </span>
+                <span> {item.quantity} </span>
 
-              <button onClick={() => increaseQuantity(item.id)}>
-                +
-              </button>
+                <button onClick={() => updateQuantity(item.id, 1)}>
+                  +
+                </button>
+              </div>
 
-              <button onClick={() => removeFromCart(item.id)}>
+              <p>
+                Subtotal: ₹{item.price * item.quantity}
+              </p>
+
+              <button onClick={() => removeItem(item.id)}>
                 Remove
               </button>
             </div>
           ))}
 
-          <h3>Total Amount: ₹{totalAmount}</h3>
+          <h3>Total: ₹{totalAmount.toFixed(2)}</h3>
 
-          <hr />
-
-          <h2>Checkout Details</h2>
-
-          <form onSubmit={handlePlaceOrder}>
-            <div>
-              <label>Customer Name</label>
-              <br />
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="Enter your name"
-                required
-              />
-            </div>
-
-            <br />
-
-            <div>
-              <label>Email Address</label>
-              <br />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email"
-                required
-              />
-            </div>
-
-            <br />
-
-            <div>
-              <label>Delivery Address</label>
-              <br />
-              <textarea
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Enter your complete address"
-                required
-              />
-            </div>
-
-            <br />
-
-            <button type="submit" disabled={loading}>
-              {loading ? "Placing Order..." : "Place Order"}
-            </button>
-          </form>
+          <button onClick={placeOrder} disabled={loading}>
+            {loading ? "Placing Order..." : "Place Order"}
+          </button>
         </>
       )}
     </div>

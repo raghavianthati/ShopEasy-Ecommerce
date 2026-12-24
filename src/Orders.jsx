@@ -6,7 +6,7 @@ function Orders() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/orders")
+    fetch(`${import.meta.env.VITE_API_URL}/api/orders`)
       .then((response) => response.json())
       .then((data) => {
         setOrders(data);

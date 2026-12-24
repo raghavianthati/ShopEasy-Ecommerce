@@ -1,7 +1,18 @@
+
 import { useEffect, useState } from "react";
 
 function Admin() {
+  
+
+  const [token, setToken] = useState(
+    localStorage.getItem("adminToken") || ""
+  );
+
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+
   const [product, setProduct] = useState({
     title: "",
     price: "",
@@ -11,14 +22,63 @@ function Admin() {
   });
 
   const fetchProducts = async () => {
-    const response = await fetch("http://localhost:5000/api/products");
+    const response = await fetch(`${API}/api/products`);
     const data = await response.json();
     setProducts(data);
+  };
+
+  const fetchOrders = async () => {
+    const response = await fetch(`${API}/api/orders`, {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+
+    if (response.status === 401) {
+      logout();
+      return;
+    }
+
+    const data = await response.json();
+    if (response.ok) setOrders(data);
   };
 
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  useEffect(() => {
+    if (token) fetchOrders();
+  }, [token]);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+
+    try {
+      const response = await fetch(`${API}/api/auth/admin-login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) throw new Error(data.message);
+
+      localStorage.setItem("adminToken", data.token);
+      setToken(data.token);
+      setPassword("");
+      alert("Admin login successful!");
+    } catch (error) {
+      alert(error.message);
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem("adminToken");
+    setToken("");
+    setOrders([]);
+  };
 
   const handleChange = (e) => {
     setProduct({
@@ -31,20 +91,19 @@ function Admin() {
     e.preventDefault();
 
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/admin/add-product",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ...product,
-            price: Number(product.price)
-          })
-        }
-      );
+      const response = await fetch(`${API}/api/admin/add-product`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          ...product,
+          price: Number(product.price)
+        })
+      });
 
       const data = await response.json();
-
       if (!response.ok) throw new Error(data.message);
 
       alert("Product added successfully!");
@@ -59,35 +118,86 @@ function Admin() {
 
       fetchProducts();
     } catch (error) {
-      alert("Error: " + error.message);
+      alert(error.message);
     }
   };
 
   const deleteProduct = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this product?")) {
-      return;
-    }
+    if (!window.confirm("Delete this product?")) return;
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/admin/delete-product/${id}`,
-        { method: "DELETE" }
+        `${API}/api/admin/delete-product/${id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
       );
 
       const data = await response.json();
-
       if (!response.ok) throw new Error(data.message);
 
       alert("Product deleted successfully!");
       fetchProducts();
     } catch (error) {
-      alert("Error: " + error.message);
+      alert(error.message);
     }
   };
+
+  const updateOrderStatus = async (id, status) => {
+    try {
+      const response = await fetch(`${API}/api/orders/status/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status })
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message);
+
+      alert("Order status updated!");
+      fetchOrders();
+    } catch (error) {
+      alert(error.message);
+    }
+  };
+
+  if (!token) {
+    return (
+      <div className="cart-container">
+        <h1>Admin Login</h1>
+
+        <form onSubmit={handleLogin}>
+          <input
+            placeholder="Username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+          />
+
+          <input
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+
+          <button type="submit">Login</button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="cart-container">
       <h1>Admin Dashboard</h1>
+      <button onClick={logout}>Logout</button>
 
       <h2>Add New Product</h2>
 
@@ -119,12 +229,41 @@ function Admin() {
         <div key={item._id} className="product-card">
           <h3>{item.title}</h3>
           <p>Price: ₹{item.price}</p>
-
           <button onClick={() => deleteProduct(item._id)}>
             Delete Product
           </button>
         </div>
       ))}
+
+      <hr />
+
+      <h2>Manage Orders</h2>
+
+      {orders.length === 0 ? (
+        <p>No orders available.</p>
+      ) : (
+        orders.map((order) => (
+          <div key={order._id} className="product-card">
+            <h3>Order ID: {order._id}</h3>
+            <p>Customer: {order.customerName}</p>
+            <p>Email: {order.email}</p>
+            <p>Total: ₹{order.totalAmount}</p>
+            <p>Current Status: {order.status}</p>
+
+            <select
+              value={order.status}
+              onChange={(e) =>
+                updateOrderStatus(order._id, e.target.value)
+              }
+            >
+              <option value="Pending">Pending</option>
+              <option value="Processing">Processing</option>
+              <option value="Shipped">Shipped</option>
+              <option value="Delivered">Delivered</option>
+            </select>
+          </div>
+        ))
+      )}
     </div>
   );
 }
